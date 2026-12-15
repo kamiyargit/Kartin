@@ -4,6 +4,7 @@ import { SetupStep } from "@/generated/control-client";
 import { ensureControlPlaneDb, setupJsonError } from "@/lib/installation/setup-api";
 import { requireSetupOrganizationId } from "@/lib/installation/setup-session";
 import { controlPrisma } from "@/lib/prisma-control";
+import { normalizeSetupPhone, validateSetupPhone } from "@/lib/setup/form-validation";
 
 function usernameFromEmail(email: string): string {
   const local = email.split("@")[0] ?? "admin";
@@ -18,6 +19,8 @@ export async function PATCH(req: Request) {
     const body = await req.json();
 
     const email = body.email?.trim();
+    const phoneRaw = typeof body.phone === "string" ? body.phone : "";
+    const phone = normalizeSetupPhone(phoneRaw);
     const password = body.password;
     const fullName = body.fullName?.trim() || "مدیر ارشد";
 
@@ -26,6 +29,11 @@ export async function PATCH(req: Request) {
         { error: "ایمیل و رمز عبور (حداقل ۸ کاراکتر) الزامی است." },
         { status: 400 },
       );
+    }
+
+    const phoneError = validateSetupPhone(phoneRaw, true);
+    if (phoneError) {
+      return Response.json({ error: phoneError }, { status: 400 });
     }
 
     const username = usernameFromEmail(email);
@@ -37,7 +45,7 @@ export async function PATCH(req: Request) {
       update: {
         username,
         email,
-        phone: "",
+        phone,
         passwordHash,
         fullName,
         emailVerified: false,
@@ -47,7 +55,7 @@ export async function PATCH(req: Request) {
         organizationId,
         username,
         email,
-        phone: "",
+        phone,
         passwordHash,
         fullName,
         emailVerified: false,

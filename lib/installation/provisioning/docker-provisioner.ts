@@ -1,5 +1,6 @@
 import { execSync } from "child_process";
 import { getBaseDomain, isUnifiedDev, tenantUrl } from "@/lib/deployment";
+import { execPrismaCli } from "@/lib/prisma-cli-exec";
 import type { TenantProvisioner, TenantStackInput, TenantStackResult } from "@/lib/installation/provisioning/types";
 import { validateSlug } from "@/lib/installation/slug";
 
@@ -29,15 +30,18 @@ async function ensureTenantDatabase(slug: string): Promise<string> {
     if (shared) return shared;
   }
 
-  if (process.env.NODE_ENV !== "production" && process.env.TENANT_DATABASE_URL) {
-    return process.env.TENANT_DATABASE_URL;
+  if (process.env.NODE_ENV !== "production") {
+    if (process.env.TENANT_DATABASE_URL) {
+      return process.env.TENANT_DATABASE_URL;
+    }
+    if (!process.env.TENANT_DATABASE_URL_TEMPLATE) {
+      const shared = process.env.DATABASE_URL;
+      if (shared) return shared;
+    }
+    return buildTenantUrl(slug);
   }
 
   const tenantUrl = buildTenantUrl(slug);
-
-  if (process.env.NODE_ENV !== "production") {
-    return tenantUrl;
-  }
 
   const admin = adminDatabaseUrl();
   const dbName = tenantDatabaseName(slug);
@@ -52,8 +56,8 @@ async function ensureTenantDatabase(slug: string): Promise<string> {
     /* database may already exist */
   }
 
-  execSync("npx prisma db push --skip-generate", {
-    env: { ...process.env, DATABASE_URL: tenantUrl },
+  execPrismaCli("db push --skip-generate", {
+    env: { DATABASE_URL: tenantUrl },
     stdio: "pipe",
   });
 

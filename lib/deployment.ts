@@ -112,14 +112,42 @@ export function getBaseDomain(): string {
   return envBaseDomain() ?? "kartin.ir";
 }
 
+/** Dev tenant URL port suffix, e.g. ":3000". Empty in production. */
+export function localDevPortSuffix(): string {
+  if (process.env.NODE_ENV === "production") return "";
+
+  const explicit = process.env.KARTIN_DEV_PORT ?? process.env.NEXT_PUBLIC_TENANT_PORT;
+  if (explicit != null && String(explicit).trim() !== "") {
+    const p = String(explicit).trim().replace(/^:/, "");
+    return p ? `:${p}` : "";
+  }
+
+  const nextAuth = process.env.NEXTAUTH_URL;
+  if (nextAuth) {
+    try {
+      const url = new URL(nextAuth);
+      if (url.port) return `:${url.port}`;
+      if (
+        url.protocol === "http:" &&
+        (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+      ) {
+        return ":3000";
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return ":5568";
+}
+
 export function tenantUrl(slug: string): string {
   const base = getBaseDomain();
   const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
-  const port = process.env.NODE_ENV === "production" ? "" : ":5568";
   if (process.env.NODE_ENV === "production") {
     return `${protocol}://${slug}.${base}`;
   }
-  return `${protocol}://${slug}.localhost${port}`;
+  return `${protocol}://${slug}.localhost${localDevPortSuffix()}`;
 }
 
 export function tenantSlugFromHost(host: string | null | undefined): string | null {

@@ -70,7 +70,11 @@ export async function POST(req: Request) {
       },
     });
 
-    const setupToken = await createSetupLoginToken(result.tenantUserId, organizationId);
+    const setupToken = await createSetupLoginToken(
+      result.tenantUserId,
+      organizationId,
+      org.adminDraft.email,
+    );
     const dashboardUrl = setupLoginDashboardUrl(result.tenantUrl, setupToken);
 
     await clearSetupSession();

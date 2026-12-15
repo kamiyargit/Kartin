@@ -17,7 +17,7 @@ import {
 import {
   SetupTeamInviteList,
   createTeamInvite,
-  teamInvitesFromEmails,
+  teamInvitesFromRows,
   touchAllTeamFields,
   type TeamInviteItem,
 } from "@/components/setup/setup-team-invite";
@@ -30,6 +30,7 @@ import {
   validateSetupEmail,
   validateSetupPassword,
   validateSetupPasswordConfirm,
+  validateSetupPhone,
   validateTeamFields,
 } from "@/lib/setup/form-validation";
 import { getBaseDomain } from "@/lib/deployment-client";
@@ -46,13 +47,14 @@ type SetupState = {
     name: string;
     businessType: string | null;
   };
-  members: { fullName: string; email: string | null }[];
-  adminDraft: { email: string; fullName: string } | null;
+  members: { fullName: string; email: string | null; phone: string | null }[];
+  adminDraft: { email: string; fullName: string; phone?: string } | null;
   slug: string | null;
 };
 
 type AccountErrors = {
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
 };
@@ -72,6 +74,7 @@ export function SetupWizard() {
   const [busy, setBusy] = useState(false);
 
   const [email, setEmail] = useState("");
+  const [adminPhone, setAdminPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -97,9 +100,9 @@ export function SetupWizard() {
   const showError = (field: string, error?: string) => (touched[field] ? error : undefined);
 
   const accountValid = useMemo(() => {
-    const errors = validateAccountFields({ email, password, confirmPassword });
+    const errors = validateAccountFields({ email, phone: adminPhone, password, confirmPassword });
     return !hasFieldErrors(errors);
-  }, [email, password, confirmPassword]);
+  }, [email, adminPhone, password, confirmPassword]);
 
   const businessValid = useMemo(() => {
     const errors = validateBusinessFields({ businessName, slug, slugAvailable });
@@ -107,12 +110,9 @@ export function SetupWizard() {
   }, [businessName, slug, slugAvailable]);
 
   const teamValid = useMemo(() => {
-    const errors = validateTeamFields(
-      teamInvites.map((item) => item.email),
-      email,
-    );
+    const errors = validateTeamFields(teamInvites, email, adminPhone);
     return !hasFieldErrors(errors);
-  }, [teamInvites, email]);
+  }, [teamInvites, email, adminPhone]);
 
   const checkSlug = useCallback(async (value: string) => {
     const formatError = validateBusinessSlug(value);
@@ -151,7 +151,10 @@ export function SetupWizard() {
     const s = data.session as SetupState;
     const resolvedStep = SETUP_STEPS.some((x) => x.id === s.setupStep) ? s.setupStep : "ACCOUNT";
     setStep(resolvedStep);
-    if (s.adminDraft) setEmail(s.adminDraft.email ?? "");
+    if (s.adminDraft) {
+      setEmail(s.adminDraft.email ?? "");
+      setAdminPhone(s.adminDraft.phone ?? "");
+    }
     setBusinessName(s.organization.name ?? "");
     if (s.organization.businessType) setBusinessType(s.organization.businessType);
     if (s.slug) {
@@ -160,8 +163,7 @@ export function SetupWizard() {
       void checkSlug(s.slug);
     }
     if (s.members?.length) {
-      const emails = s.members.map((m) => m.email ?? "").filter(Boolean);
-      setTeamInvites(teamInvitesFromEmails(emails));
+      setTeamInvites(teamInvitesFromRows(s.members));
     }
     setLoading(false);
   }, [checkSlug]);
@@ -171,12 +173,13 @@ export function SetupWizard() {
   }, [loadState]);
 
   const validateAccountStep = (touchAll = false) => {
-    const errors = validateAccountFields({ email, password, confirmPassword });
+    const errors = validateAccountFields({ email, phone: adminPhone, password, confirmPassword });
     setAccountErrors(errors);
     if (touchAll) {
       setTouched((prev) => ({
         ...prev,
         email: true,
+        phone: true,
         password: true,
         confirmPassword: true,
       }));
@@ -198,10 +201,7 @@ export function SetupWizard() {
   };
 
   const validateTeamStep = (touchAll = false) => {
-    const errors = validateTeamFields(
-      teamInvites.map((item) => item.email),
-      email,
-    );
+    const errors = validateTeamFields(teamInvites, email, adminPhone);
     setTeamErrors(errors);
     if (touchAll) {
       setTouched((prev) => ({
@@ -220,7 +220,7 @@ export function SetupWizard() {
       const res = await fetch("/api/setup/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: email.trim(), phone: adminPhone.trim(), password }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -274,9 +274,12 @@ export function SetupWizard() {
     try {
       if (!skip) {
         const members = teamInvites
-          .map((item) => item.email)
-          .filter((e) => e.trim())
-          .map((e) => ({ fullName: e.split("@")[0] || "عضو", email: e.trim() }));
+          .filter((item) => item.email.trim())
+          .map((item) => ({
+            fullName: item.email.split("@")[0] || "عضو",
+            email: item.email.trim(),
+            phone: item.phone.trim() || undefined,
+          }));
         const res = await fetch("/api/setup/members", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -363,6 +366,7 @@ export function SetupWizard() {
   };
 
   const accountEmailError = showError("email", accountErrors.email);
+  const accountPhoneError = showError("phone", accountErrors.phone);
   const accountPasswordError = showError("password", accountErrors.password);
   const accountConfirmError = showError("confirmPassword", accountErrors.confirmPassword);
   const invitedTeamEmails = teamInvites.map((item) => item.email.trim()).filter(Boolean);
@@ -397,6 +401,35 @@ export function SetupWizard() {
                 aria-invalid={!!accountEmailError}
                 className={setupInputClasses(!!accountEmailError)}
                 placeholder="you@company.com"
+              />
+            </SetupField>
+
+            <SetupField label="موبایل مدیر" error={accountPhoneError}>
+              <Input
+                dir="ltr"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={adminPhone}
+                onChange={(e) => {
+                  setAdminPhone(e.target.value);
+                  if (touched.phone) {
+                    setAccountErrors((prev) => ({
+                      ...prev,
+                      phone: validateSetupPhone(e.target.value, true),
+                    }));
+                  }
+                }}
+                onBlur={() => {
+                  markTouched("phone");
+                  setAccountErrors((prev) => ({
+                    ...prev,
+                    phone: validateSetupPhone(adminPhone, true),
+                  }));
+                }}
+                aria-invalid={!!accountPhoneError}
+                className={setupInputClasses(!!accountPhoneError)}
+                placeholder="09123456789"
               />
             </SetupField>
 
@@ -568,6 +601,7 @@ export function SetupWizard() {
             items={teamInvites}
             onItemsChange={setTeamInvites}
             adminEmail={email}
+            adminPhone={adminPhone}
             errors={teamErrors}
             onErrorsChange={setTeamErrors}
             touched={touched}
@@ -586,6 +620,14 @@ export function SetupWizard() {
               </dd>
             </div>
             <div className="flex flex-col gap-1 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-gh-fg-muted">
+                موبایل مدیر
+              </dt>
+              <dd dir="ltr" className="text-sm font-semibold text-slate-900 dark:text-gh-fg">
+                {adminPhone}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1 bg-slate-50/80 px-4 py-4 dark:bg-gh-canvas-inset/50 sm:flex-row sm:items-center sm:justify-between">
               <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-gh-fg-muted">
                 کسب‌وکار
               </dt>

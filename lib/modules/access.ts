@@ -1,12 +1,19 @@
+import type { PrismaClient } from "@prisma/client";
 import type { AppModuleKey } from "@/lib/modules/app-module-key";
 import { prisma } from "@/lib/prisma";
 import { ALL_MODULE_KEYS } from "@/lib/modules/registry";
 
 const defaultEnabled = true;
 
-export async function ensureDefaultModuleAccessForUser(userId: string, updatedByUserId?: string) {
+type ModuleAccessDb = Pick<PrismaClient, "userModuleAccess">;
+
+export async function ensureDefaultModuleAccessForUser(
+  userId: string,
+  updatedByUserId?: string,
+  db: ModuleAccessDb = prisma,
+) {
   for (const moduleKey of ALL_MODULE_KEYS) {
-    await prisma.userModuleAccess.upsert({
+    await db.userModuleAccess.upsert({
       where: { userId_moduleKey: { userId, moduleKey } },
       update: {},
       create: {

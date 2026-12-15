@@ -60,7 +60,7 @@ if (Test-Path (Join-Path $Root ".env")) {
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  StartupOS - Production Build" -ForegroundColor Cyan
+Write-Host "  Kartin - Production Build" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  Image    : $AppImage" -ForegroundColor White

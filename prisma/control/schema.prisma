@@ -61,6 +61,7 @@ model OrganizationMemberDraft {
   organizationId String
   fullName       String
   email          String?
+  phone          String?
   roleSuggestion String?
   createdAt      DateTime @default(now())
 

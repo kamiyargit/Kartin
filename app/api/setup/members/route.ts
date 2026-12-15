@@ -14,12 +14,15 @@ export async function PATCH(req: Request) {
 
     if (members.length) {
       await controlPrisma.organizationMemberDraft.createMany({
-        data: members.map((m: { fullName: string; email?: string; roleSuggestion?: string }) => ({
-          organizationId,
-          fullName: m.fullName.trim(),
-          email: m.email?.trim() || null,
-          roleSuggestion: m.roleSuggestion?.trim() || null,
-        })),
+        data: members.map(
+          (m: { fullName: string; email?: string; phone?: string; roleSuggestion?: string }) => ({
+            organizationId,
+            fullName: m.fullName.trim(),
+            email: m.email?.trim() || null,
+            phone: m.phone?.trim() || null,
+            roleSuggestion: m.roleSuggestion?.trim() || null,
+          }),
+        ),
       });
     }
 

@@ -53,7 +53,7 @@ if (-not $env:VPS_USER) {
 }
 if (-not $env:VPS_PATH) {
     $defaultPath = "/opt/kartin"
-    $entered = Read-Host "StartupOS app path on server [default: $defaultPath]"
+    $entered = Read-Host "Kartin app path on server [default: $defaultPath]"
     $env:VPS_PATH = if ($entered) { $entered.Trim() } else { $defaultPath }
 }
 if (-not $env:CUTY_PLATFORM_PATH) {
@@ -66,7 +66,7 @@ if ($env:VPS_PATH -notmatch '^/') {
 }
 
 Write-Host ""
-Write-Host "=== StartupOS deploy (expenses.cuty.center) ===" -ForegroundColor Cyan
+Write-Host "=== Kartin deploy (expenses.cuty.center) ===" -ForegroundColor Cyan
 Write-Host "  App path      : $($env:VPS_PATH)" -ForegroundColor DarkGray
 Write-Host "  Platform path : $($env:CUTY_PLATFORM_PATH)" -ForegroundColor DarkGray
 Write-Host ""

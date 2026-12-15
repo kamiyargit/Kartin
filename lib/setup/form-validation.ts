@@ -2,6 +2,23 @@ import { validateSlug } from "@/lib/installation/slug";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function normalizeSetupPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("98") && digits.length === 12) return `0${digits.slice(2)}`;
+  if (digits.length === 10 && digits.startsWith("9")) return `0${digits}`;
+  return digits;
+}
+
+export function validateSetupPhone(phone: string, required = false): string | undefined {
+  const value = phone.trim();
+  if (!value) return required ? "شماره موبایل الزامی است." : undefined;
+  const normalized = normalizeSetupPhone(value);
+  if (!/^09\d{9}$/.test(normalized)) {
+    return "شماره موبایل معتبر نیست (مثال: 09123456789).";
+  }
+  return undefined;
+}
+
 export type PasswordChecks = {
   minLength: boolean;
   hasLower: boolean;
@@ -117,8 +134,14 @@ export function validateTeamEmail(
 
 export type AccountFieldErrors = {
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
+};
+
+export type TeamInviteRow = {
+  email: string;
+  phone: string;
 };
 
 export type BusinessFieldErrors = {
@@ -128,11 +151,13 @@ export type BusinessFieldErrors = {
 
 export function validateAccountFields(values: {
   email: string;
+  phone: string;
   password: string;
   confirmPassword: string;
 }): AccountFieldErrors {
   return {
     email: validateSetupEmail(values.email),
+    phone: validateSetupPhone(values.phone, true),
     password: validateSetupPassword(values.password),
     confirmPassword: validateSetupPasswordConfirm(values.password, values.confirmPassword),
   };
@@ -158,14 +183,37 @@ export function validateBusinessFields(values: {
   return errors;
 }
 
-export function validateTeamFields(
-  teamEmails: string[],
+export function validateTeamMemberRow(
+  row: TeamInviteRow,
+  index: number,
+  rows: TeamInviteRow[],
   adminEmail: string,
+  adminPhone: string,
+): string | undefined {
+  const email = row.email.trim();
+  const phone = row.phone.trim();
+  if (!email && !phone) return undefined;
+  if (!email) return "ایمیل هم‌تیمی الزامی است.";
+
+  const otherEmails = rows.map((r) => r.email).filter((_, i) => i !== index);
+  const emailError = validateTeamEmail(email, { adminEmail, otherEmails });
+  if (emailError) return emailError;
+
+  const normalizedPhone = phone ? normalizeSetupPhone(phone) : "";
+  const normalizedAdminPhone = adminPhone ? normalizeSetupPhone(adminPhone) : "";
+  if (normalizedPhone && normalizedAdminPhone && normalizedPhone === normalizedAdminPhone) {
+    return "موبایل هم‌تیمی نمی‌تواند با موبایل مدیر یکسان باشد.";
+  }
+
+  return validateSetupPhone(phone, false);
+}
+
+export function validateTeamFields(
+  rows: TeamInviteRow[],
+  adminEmail: string,
+  adminPhone: string,
 ): (string | undefined)[] {
-  return teamEmails.map((email, index) => {
-    const otherEmails = teamEmails.filter((_, i) => i !== index);
-    return validateTeamEmail(email, { adminEmail, otherEmails });
-  });
+  return rows.map((row, index) => validateTeamMemberRow(row, index, rows, adminEmail, adminPhone));
 }
 
 export function hasFieldErrors(errors: Record<string, unknown> | (unknown | undefined)[]): boolean {

@@ -2,6 +2,10 @@
   "name": "kartin",
   "version": "0.1.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kamiyargit/Kartin.git"
+  },
   "scripts": {
     "dev": "next dev --webpack",
     "dev:docker": "WATCHPACK_POLLING=true next dev --hostname 0.0.0.0 --webpack",
@@ -53,6 +57,7 @@
     "lucide-react": "^1.22.0",
     "next": "16.2.9",
     "next-auth": "5.0.0-beta.31",
+    "nodemailer": "^10.6.7",
     "otplib": "^13.4.1",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
@@ -69,6 +74,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -1,5 +1,11 @@
 # Kartin
 
+Repository: [github.com/kamiyargit/Kartin](https://github.com/kamiyargit/Kartin)
+
+```bash
+git clone https://github.com/kamiyargit/Kartin.git
+```
+
 A modern business management platform that helps teams manage expenses, income, meetings, tasks, suppliers, invoices, and business operations in one place.
 
 Persian:

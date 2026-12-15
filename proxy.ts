@@ -43,6 +43,7 @@ export default auth(async (req) => {
 
   const isPublic =
     pathname === "/login" ||
+    pathname.startsWith("/login/") ||
     pathname.startsWith("/auth/complete-setup") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/install/") ||

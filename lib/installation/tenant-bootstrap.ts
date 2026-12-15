@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import { execPrismaCli } from "@/lib/prisma-cli-exec";
 import bcrypt from "bcryptjs";
 import dayjs from "dayjs";
 import jalaliday from "jalaliday";
@@ -33,9 +33,51 @@ function defaultMinJalaliYear(): number {
   return dayjs().calendar("jalali").year() - 1;
 }
 
+function superAdminUserData(input: TenantBootstrapInput) {
+  return {
+    username: input.admin.username,
+    email: input.admin.email,
+    phone: input.admin.phone || null,
+    passwordHash: input.admin.passwordHash,
+    fullName: input.admin.fullName,
+    role: Role.SUPER_ADMIN,
+    isSuperAdmin: true,
+    phoneVerified: true,
+    phoneVerifiedAt: new Date(),
+    isActive: true,
+  };
+}
+
+/** Idempotent: supports retries; avoids clobbering seed admin when usernames collide on a shared dev DB. */
+async function upsertBootstrapSuperAdmin(prisma: PrismaClient, input: TenantBootstrapInput) {
+  const byEmail = await prisma.user.findUnique({
+    where: { email: input.admin.email },
+    select: { id: true },
+  });
+  const data = superAdminUserData(input);
+  if (byEmail) {
+    return prisma.user.update({ where: { id: byEmail.id }, data });
+  }
+
+  let username = input.admin.username;
+  if (await prisma.user.findUnique({ where: { username }, select: { id: true } })) {
+    const suffix =
+      input.organizationSlug.replace(/[^a-z0-9]/gi, "").slice(0, 20) || "tenant";
+    let attempt = 0;
+    do {
+      username = `${input.admin.username}_${suffix}${attempt > 0 ? attempt : ""}`.slice(0, 32);
+      attempt += 1;
+    } while (
+      await prisma.user.findUnique({ where: { username }, select: { id: true } })
+    );
+  }
+
+  return prisma.user.create({ data: { ...data, username } });
+}
+
 function pushTenantSchema(databaseUrl: string) {
-  execSync("npx prisma db push --skip-generate", {
-    env: { ...process.env, DATABASE_URL: databaseUrl },
+  execPrismaCli("db push --skip-generate", {
+    env: { DATABASE_URL: databaseUrl },
     stdio: "pipe",
   });
 }
@@ -69,20 +111,7 @@ export async function bootstrapTenantDatabase(
       },
     });
 
-    const user = await prisma.user.create({
-      data: {
-        username: input.admin.username,
-        email: input.admin.email,
-        phone: input.admin.phone || null,
-        passwordHash: input.admin.passwordHash,
-        fullName: input.admin.fullName,
-        role: Role.SUPER_ADMIN,
-        isSuperAdmin: true,
-        phoneVerified: true,
-        phoneVerifiedAt: new Date(),
-        isActive: true,
-      },
-    });
+    const user = await upsertBootstrapSuperAdmin(prisma, input);
 
     await prisma.appSettings.upsert({
       where: { id: "default" },
@@ -131,15 +160,17 @@ export async function bootstrapTenantDatabase(
       });
     }
 
-    await prisma.taskBoard.create({
-      data: {
-        name: "Default Board",
-        settings: { columns: [...DEFAULT_BOARD_COLUMNS] },
-      },
-    });
+    if ((await prisma.taskBoard.count()) === 0) {
+      await prisma.taskBoard.create({
+        data: {
+          name: "Default Board",
+          settings: { columns: [...DEFAULT_BOARD_COLUMNS] },
+        },
+      });
+    }
 
     const { ensureDefaultModuleAccessForUser } = await import("@/lib/modules/access");
-    await ensureDefaultModuleAccessForUser(user.id);
+    await ensureDefaultModuleAccessForUser(user.id, undefined, prisma);
 
     return user.id;
   } finally {
@@ -153,20 +184,7 @@ export async function bootstrapCurrentTenant(input: TenantBootstrapInput): Promi
 
   await markInProgress(input.organizationSlug);
 
-  const user = await prisma.user.create({
-    data: {
-      username: input.admin.username,
-      email: input.admin.email,
-      phone: input.admin.phone || null,
-      passwordHash: input.admin.passwordHash,
-      fullName: input.admin.fullName,
-      role: Role.SUPER_ADMIN,
-      isSuperAdmin: true,
-      phoneVerified: true,
-      phoneVerifiedAt: new Date(),
-      isActive: true,
-    },
-  });
+  const user = await upsertBootstrapSuperAdmin(prisma, input);
 
   const { ensureDefaultModuleAccessForUser } = await import("@/lib/modules/access");
   await ensureDefaultModuleAccessForUser(user.id);

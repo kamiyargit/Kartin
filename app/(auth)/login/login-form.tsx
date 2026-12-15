@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppLogo } from "@/components/app-logo";
 import { useAppSettings } from "@/components/app-settings-provider";
+import { DevOtpPanel } from "@/components/auth/dev-otp-panel";
+import { OAuthSignInButtons } from "@/components/auth/oauth-sign-in-buttons";
 import { setupPortalUrl } from "@/lib/deployment-client";
 
 type Step = "credentials" | "otp";
@@ -129,7 +131,7 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 via-white to-slate-100 p-4 dark:from-gh-canvas dark:via-gh-canvas-subtle dark:to-gh-canvas">
+    <div className="relative flex flex-col min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 via-white to-slate-100 p-4 dark:from-gh-canvas dark:via-gh-canvas-subtle dark:to-gh-canvas">
       <div className="absolute start-4 top-4">
         <ThemeToggle />
       </div>
@@ -156,6 +158,8 @@ export default function LoginForm() {
                 <Label htmlFor="login">ایمیل یا نام کاربری</Label>
                 <Input
                   id="login"
+                  dir="rtl"
+                  className="text-end"
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
                   required
@@ -163,7 +167,15 @@ export default function LoginForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password">رمز عبور</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="password">رمز عبور</Label>
+                  <Link
+                    href="/login/forgot-password"
+                    className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                  >
+                    فراموشی رمز عبور
+                  </Link>
+                </div>
                 <PasswordInput
                   id="password"
                   value={password}
@@ -176,6 +188,7 @@ export default function LoginForm() {
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "در حال بررسی..." : "ورود"}
               </Button>
+              <OAuthSignInButtons callbackUrl={callback} />
             </form>
           ) : (
             <form onSubmit={onOtpSubmit} className="space-y-4">
@@ -216,6 +229,7 @@ export default function LoginForm() {
           )}
         </CardContent>
       </Card>
+      {step === "credentials" ? <DevOtpPanel /> : null}
       {step === "credentials" && (
         <p className="mt-4 text-center text-sm text-slate-600 dark:text-gh-fg-muted">
           کسب‌وکار جدید دارید؟{" "}

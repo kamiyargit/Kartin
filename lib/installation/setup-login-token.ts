@@ -7,6 +7,8 @@ export type SetupLoginPayload = {
   purpose: "setup-login";
   sub: string;
   organizationId: string;
+  /** Present on tokens issued after setup; used when tenant DB user id changes (shared dev DB). */
+  email?: string;
   exp: number;
 };
 
@@ -49,9 +51,15 @@ export function verifySetupLoginToken(token: string): SetupLoginPayload | null {
 export async function createSetupLoginToken(
   tenantUserId: string,
   organizationId: string,
+  tenantUserEmail?: string,
 ): Promise<string> {
   const token = signPayload(
-    { purpose: "setup-login", sub: tenantUserId, organizationId },
+    {
+      purpose: "setup-login",
+      sub: tenantUserId,
+      organizationId,
+      ...(tenantUserEmail ? { email: tenantUserEmail } : {}),
+    },
     SETUP_LOGIN_TTL_SEC,
   );
   const expiresAt = new Date(Date.now() + SETUP_LOGIN_TTL_SEC * 1000);
@@ -73,4 +81,54 @@ export async function createSetupLoginToken(
 export function setupLoginDashboardUrl(tenantBaseUrl: string, token: string): string {
   const base = tenantBaseUrl.replace(/\/$/, "");
   return `${base}/auth/complete-setup?token=${encodeURIComponent(token)}`;
+}
+
+/** Validate setup login and resolve the tenant user (shared DB / id mismatch safe). */
+export async function authenticateSetupLoginUser(rawToken: string) {
+  const payload = verifySetupLoginToken(rawToken);
+  if (!payload) return null;
+
+  const { prisma } = await import("@/lib/prisma");
+
+  let tenantUserId = payload.sub;
+
+  if (isControlDbConfigured()) {
+    const row = await controlPrisma.setupLoginToken.findUnique({ where: { token: rawToken } });
+    if (row) {
+      if (row.usedAt || row.expiresAt < new Date()) return null;
+      if (row.organizationId !== payload.organizationId) return null;
+      tenantUserId = row.tenantUserId;
+    }
+  }
+
+  let user = await prisma.user.findUnique({ where: { id: tenantUserId } });
+
+  if ((!user || !user.isActive) && payload.email) {
+    user = await prisma.user.findUnique({ where: { email: payload.email } });
+  }
+
+  if ((!user || !user.isActive) && isControlDbConfigured()) {
+    const draft = await controlPrisma.superAdminDraft.findUnique({
+      where: { organizationId: payload.organizationId },
+    });
+    if (draft) {
+      user = await prisma.user.findFirst({
+        where: {
+          isActive: true,
+          OR: [{ email: draft.email }, { username: draft.username }],
+        },
+      });
+    }
+  }
+
+  if (!user?.isActive) return null;
+
+  if (isControlDbConfigured()) {
+    await controlPrisma.setupLoginToken.updateMany({
+      where: { token: rawToken, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  return user;
 }

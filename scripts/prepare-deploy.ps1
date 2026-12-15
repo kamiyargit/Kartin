@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-Write-Host "=== StartupOS - deploy preflight ===" -ForegroundColor Cyan
+Write-Host "=== Kartin - deploy preflight ===" -ForegroundColor Cyan
 Write-Host ""
 
 $ok = $true

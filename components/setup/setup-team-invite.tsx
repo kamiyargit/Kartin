@@ -10,41 +10,54 @@ import { validateTeamFields } from "@/lib/setup/form-validation";
 export type TeamInviteItem = {
   id: string;
   email: string;
+  phone: string;
 };
 
 const MAX_INVITES = 25;
 
-export function createTeamInvite(email = ""): TeamInviteItem {
+export function createTeamInvite(email = "", phone = ""): TeamInviteItem {
   return {
     id: `team-${Math.random().toString(36).slice(2, 11)}`,
     email,
+    phone,
   };
 }
 
+export function teamInvitesFromRows(
+  rows: { email?: string | null; phone?: string | null }[],
+): TeamInviteItem[] {
+  const items = rows
+    .filter((r) => r.email?.trim() || r.phone?.trim())
+    .map((r) => createTeamInvite(r.email ?? "", r.phone ?? ""));
+  items.push(createTeamInvite());
+  return items.length ? items : [createTeamInvite()];
+}
+
+/** @deprecated Use teamInvitesFromRows */
 export function teamInvitesFromEmails(emails: string[]): TeamInviteItem[] {
-  const rows = emails.filter(Boolean).map((email) => createTeamInvite(email));
-  rows.push(createTeamInvite());
-  return rows.length ? rows : [createTeamInvite()];
+  return teamInvitesFromRows(emails.map((email) => ({ email })));
 }
 
 type SetupTeamInviteListProps = {
   items: TeamInviteItem[];
   onItemsChange: (items: TeamInviteItem[]) => void;
   adminEmail: string;
+  adminPhone: string;
   errors: (string | undefined)[];
   onErrorsChange: (errors: (string | undefined)[]) => void;
   touched: Record<string, boolean>;
   onTouch: (fieldKey: string) => void;
 };
 
-function touchKey(id: string) {
-  return `teamEmail-${id}`;
+function touchKey(id: string, field: "email" | "phone") {
+  return `team${field}-${id}`;
 }
 
 export function SetupTeamInviteList({
   items,
   onItemsChange,
   adminEmail,
+  adminPhone,
   errors,
   onErrorsChange,
   touched,
@@ -55,15 +68,15 @@ export function SetupTeamInviteList({
 
   const syncErrors = useCallback(
     (nextItems: TeamInviteItem[]) => {
-      onErrorsChange(validateTeamFields(nextItems.map((item) => item.email), adminEmail));
+      onErrorsChange(validateTeamFields(nextItems, adminEmail, adminPhone));
     },
-    [adminEmail, onErrorsChange],
+    [adminEmail, adminPhone, onErrorsChange],
   );
 
-  const updateEmail = (id: string, email: string) => {
-    const next = items.map((item) => (item.id === id ? { ...item, email } : item));
+  const updateField = (id: string, field: "email" | "phone", value: string) => {
+    const next = items.map((item) => (item.id === id ? { ...item, [field]: value } : item));
     onItemsChange(next);
-    if (touched[touchKey(id)]) syncErrors(next);
+    if (touched[touchKey(id, field)]) syncErrors(next);
   };
 
   const addItem = () => {
@@ -120,9 +133,10 @@ export function SetupTeamInviteList({
           )}
         >
           {items.map((item, index) => {
-            const fieldKey = touchKey(item.id);
-            const error = touched[fieldKey] ? errors[index] : undefined;
-            const canRemove = items.length > 1 || item.email.trim().length > 0;
+            const emailKey = touchKey(item.id, "email");
+            const phoneKey = touchKey(item.id, "phone");
+            const error = touched[emailKey] || touched[phoneKey] ? errors[index] : undefined;
+            const canRemove = items.length > 1 || item.email.trim().length > 0 || item.phone.trim().length > 0;
 
             return (
               <div key={item.id} className="flex items-start gap-2 sm:gap-3">
@@ -133,20 +147,34 @@ export function SetupTeamInviteList({
                   {index + 1}
                 </span>
 
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 space-y-2">
                   <Input
                     dir="ltr"
                     type="email"
                     value={item.email}
-                    onChange={(e) => updateEmail(item.id, e.target.value)}
+                    onChange={(e) => updateField(item.id, "email", e.target.value)}
                     onBlur={() => {
-                      onTouch(fieldKey);
+                      onTouch(emailKey);
                       syncErrors(items);
                     }}
                     aria-invalid={!!error}
                     aria-label={`ایمیل هم‌تیمی ${index + 1}`}
                     className={setupInputClasses(!!error)}
                     placeholder="cofounder@example.com"
+                  />
+                  <Input
+                    dir="ltr"
+                    type="tel"
+                    inputMode="tel"
+                    value={item.phone}
+                    onChange={(e) => updateField(item.id, "phone", e.target.value)}
+                    onBlur={() => {
+                      onTouch(phoneKey);
+                      syncErrors(items);
+                    }}
+                    aria-label={`موبایل هم‌تیمی ${index + 1}`}
+                    className={setupInputClasses(!!error)}
+                    placeholder="09123456789"
                   />
                   {error ? (
                     <p className="text-xs text-red-600 dark:text-gh-danger">{error}</p>
@@ -203,7 +231,12 @@ export function SetupTeamInviteList({
 }
 
 export function touchAllTeamFields(items: TeamInviteItem[]): Record<string, boolean> {
-  return Object.fromEntries(items.map((item) => [touchKey(item.id), true]));
+  return Object.fromEntries(
+    items.flatMap((item) => [
+      [touchKey(item.id, "email"), true],
+      [touchKey(item.id, "phone"), true],
+    ]),
+  );
 }
 
 export { touchKey as teamInviteTouchKey };

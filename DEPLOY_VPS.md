@@ -6,7 +6,7 @@ This app runs as an **isolated Docker stack** beside Cuty Platform — it does n
 
 ## Isolation (no conflicts)
 
-| Item | Cuty Platform | StartupOS (this app) |
+| Item | Cuty Platform | Kartin (this app) |
 |------|---------------|----------------------|
 | VPS path | `/opt/cuty-platform` | `/opt/kartin` |
 | Compose project | `cuty-platform` | `kartin` |
@@ -183,9 +183,9 @@ docker compose -f docker-compose.prod.yml restart nginx
 
 ## Cloud installation (control + tenant planes)
 
-StartupOS Cloud splits the same codebase into two deployments:
+Kartin Cloud splits the same codebase into two deployments:
 
-| Plane | Host | `STARTUPOS_PLANE` | Database |
+| Plane | Host | `KARTIN_PLANE` | Database |
 |-------|------|-------------------|----------|
 | Control | `setup.kartin.ir` | `control` | `DATABASE_URL_CONTROL` |
 | Tenant | `{slug}.kartin.ir` | `tenant` | per-tenant `DATABASE_URL` |
@@ -210,4 +210,4 @@ docker compose up db app control
 # Setup portal: http://localhost:5569/setup
 ```
 
-Cloud tenant containers skip auto-seed on boot (`STARTUPOS_MODE=cloud`); Super Admin is created via the setup wizard provision step.
+Cloud tenant containers skip auto-seed on boot (`KARTIN_MODE=cloud`); Super Admin is created via the setup wizard provision step.
