@@ -1,5 +1,7 @@
-import { requireSession, requireAdmin, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireAnyModule, requireAdmin, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
+import { normalizeColumnColors } from "@/lib/task-board-columns";
 import { ensureDefaultBoard, DEFAULT_BOARD_COLUMNS } from "@/lib/task-mapper";
 
 const MAX_COLUMNS = 8;
@@ -14,16 +16,22 @@ function normalizeColumns(input: unknown): string[] | null {
 }
 
 function boardSettings(settings: unknown) {
-  const raw = (settings ?? {}) as { columns?: string[]; columnLabels?: Record<string, string> };
+  const raw = (settings ?? {}) as {
+    columns?: string[];
+    columnLabels?: Record<string, string>;
+    columnColors?: Record<string, string>;
+  };
+  const columns = raw.columns?.length ? raw.columns : [...DEFAULT_BOARD_COLUMNS];
   return {
-    columns: raw.columns?.length ? raw.columns : [...DEFAULT_BOARD_COLUMNS],
+    columns,
     columnLabels: raw.columnLabels ?? {},
+    columnColors: normalizeColumnColors(raw.columnColors, columns),
   };
 }
 
 export async function GET() {
   try {
-    await requireSession();
+    await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const board = await ensureDefaultBoard(prisma);
     const settings = boardSettings(board.settings);
     return Response.json({
@@ -31,6 +39,7 @@ export async function GET() {
       name: board.name,
       columns: settings.columns,
       columnLabels: settings.columnLabels,
+      columnColors: settings.columnColors,
     });
   } catch (error) {
     return jsonError(error);
@@ -59,15 +68,21 @@ export async function PATCH(req: Request) {
         : {};
 
     const board = await ensureDefaultBoard(prisma);
+    const previous = boardSettings(board.settings);
+    const columnColors = normalizeColumnColors(
+      body.columnColors ?? previous.columnColors,
+      columns,
+    );
+
     await prisma.taskBoard.update({
       where: { id: board.id },
       data: {
         name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : board.name,
-        settings: { columns, columnLabels },
+        settings: { columns, columnLabels, columnColors },
       },
     });
 
-    return Response.json({ id: board.id, name: board.name, columns, columnLabels });
+    return Response.json({ id: board.id, name: board.name, columns, columnLabels, columnColors });
   } catch (error) {
     return jsonError(error);
   }

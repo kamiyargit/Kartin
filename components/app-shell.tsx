@@ -3,25 +3,35 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
+import { Menu, X, LogOut, ChevronDown } from "lucide-react";
 import {
-  LayoutDashboard,
-  Receipt,
-  Users,
-  Tags,
-  Settings,
-  PlusCircle,
-  FileText,
-  Menu,
-  X,
-  CheckSquare,
-  TrendingUp,
-  BarChart3,
-  LogOut,
-} from "lucide-react";
+  adminNavItems,
+  filterNavByModules,
+  filterNavMenuGroups,
+  homeNavItem,
+  moduleNavItems,
+  moduleNavMenuGroups,
+  settingsNavItem,
+  type AppNavItem,
+  type NavMenuGroup,
+} from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@/lib/deployment-client";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+  menuItemRtlClass,
+  menuLabelRtlClass,
+  menuTriggerRtlClass,
+} from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppLogo } from "@/components/app-logo";
 import { useAppSettings } from "@/components/app-settings-provider";
@@ -35,29 +45,22 @@ type AppShellProps = {
   };
 };
 
-type NavItem = {
-  href: string;
+type NavItem = AppNavItem;
+
+function NavMenuLabel({
+  label,
+  icon: Icon,
+}: {
   label: string;
-  icon: ComponentType<{ className?: string }>;
-};
-
-const moduleItems: NavItem[] = [
-  { href: "/dashboard", label: "خانه", icon: LayoutDashboard },
-  { href: "/expenses", label: "هزینه‌ها", icon: Receipt },
-  { href: "/expenses/new", label: "ثبت هزینه", icon: PlusCircle },
-  { href: "/meeting-minutes", label: "صورتجلسات", icon: FileText },
-  { href: "/tasks", label: "وظایف", icon: CheckSquare },
-  { href: "/income", label: "درآمد", icon: TrendingUp },
-  { href: "/analytics", label: "تحلیل", icon: BarChart3 },
-];
-
-const adminItems: NavItem[] = [
-  { href: "/meeting-minutes/new", label: "ثبت صورتجلسه", icon: PlusCircle },
-  { href: "/admin/users", label: "کاربران", icon: Users },
-  { href: "/admin/cost-types", label: "انواع هزینه", icon: Tags },
-];
-
-const settingsItem: NavItem = { href: "/settings", label: "تنظیمات", icon: Settings };
+  icon: NavItem["icon"];
+}) {
+  return (
+    <span className={menuLabelRtlClass}>
+      <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
+      <span>{label}</span>
+    </span>
+  );
+}
 
 function NavLink({
   href,
@@ -65,20 +68,24 @@ function NavLink({
   icon: Icon,
   active,
   onNavigate,
-}: NavItem & { active: boolean; onNavigate?: () => void }) {
+  compact,
+}: NavItem & { active: boolean; onNavigate?: () => void; compact?: boolean }) {
   return (
     <Link
       href={href}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition",
+        "rounded-lg text-sm transition",
+        compact
+          ? cn(menuTriggerRtlClass, "w-auto max-w-none px-2.5 py-1.5")
+          : cn(menuItemRtlClass, "px-3 py-2"),
         active
           ? "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-400"
           : "text-slate-600 hover:bg-slate-100 dark:text-gh-fg-emphasis dark:hover:bg-gh-neutral",
       )}
+      dir="rtl"
     >
-      <Icon className="h-4 w-4 shrink-0" />
-      {label}
+      <NavMenuLabel label={label} icon={Icon} />
     </Link>
   );
 }
@@ -106,14 +113,129 @@ function NavSection({
   );
 }
 
+function DropdownNavItem({ item, active }: { item: NavItem; active: boolean }) {
+  const Icon = item.icon;
+  return (
+    <DropdownMenuItem asChild>
+      <Link
+        href={item.href}
+        className={cn(
+          menuItemRtlClass,
+          "cursor-pointer px-2",
+          active && "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-400",
+        )}
+        dir="rtl"
+      >
+        <NavMenuLabel label={item.label} icon={Icon} />
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
+function DesktopNavDropdown({
+  label,
+  groups,
+  flatItems,
+  activeHref,
+}: {
+  label: string;
+  groups?: NavMenuGroup[];
+  flatItems?: NavItem[];
+  activeHref: string;
+}) {
+  const resolvedGroups = groups ?? [];
+  const resolvedFlat = flatItems ?? [];
+  const isActive =
+    resolvedFlat.some((item) => item.href === activeHref) ||
+    resolvedGroups.some((group) => group.items.some((item) => item.href === activeHref));
+
+  const useNestedSubmenus = resolvedGroups.length > 1;
+
+  return (
+    <DropdownMenu dir="rtl">
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn(
+            menuTriggerRtlClass,
+            "w-auto max-w-none font-normal",
+            isActive && "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-400",
+          )}
+          dir="rtl"
+        >
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
+          <span>{label}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-[11rem]">
+        {useNestedSubmenus
+          ? resolvedGroups.map((group, index) => (
+              <span key={group.label} className="contents">
+                {index > 0 ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>{group.label}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {group.items.map((item) => (
+                      <DropdownNavItem key={item.href} item={item} active={item.href === activeHref} />
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </span>
+            ))
+          : null}
+        {!useNestedSubmenus && resolvedGroups.length === 1
+          ? resolvedGroups[0].items.map((item) => (
+              <DropdownNavItem key={item.href} item={item} active={item.href === activeHref} />
+            ))
+          : null}
+        {!useNestedSubmenus && resolvedGroups.length === 0
+          ? resolvedFlat.map((item) => (
+              <DropdownNavItem key={item.href} item={item} active={item.href === activeHref} />
+            ))
+          : null}
+        {useNestedSubmenus && resolvedFlat.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {resolvedFlat.map((item) => (
+              <DropdownNavItem key={item.href} item={item} active={item.href === activeHref} />
+            ))}
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function AppShell({ children, user }: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moduleEnabled, setModuleEnabled] = useState<Record<string, boolean> | null>(null);
   const { appNameFa, logoUrl } = useAppSettings();
   const isAdmin = isAdminRole(user.role);
+
+  useEffect(() => {
+    fetch("/api/me/modules")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.modules) return;
+        const map: Record<string, boolean> = {};
+        for (const m of data.modules as { key: string; enabled: boolean }[]) {
+          map[m.key] = m.enabled;
+        }
+        setModuleEnabled(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const visibleModuleItems = filterNavByModules(moduleNavItems, moduleEnabled);
+  const visibleModuleGroups = filterNavMenuGroups(moduleNavMenuGroups, moduleEnabled);
+  const visibleAdminItems = isAdmin ? adminNavItems : [];
+
   const allItems = isAdmin
-    ? [...moduleItems, ...adminItems, settingsItem]
-    : [...moduleItems, settingsItem];
+    ? [...visibleModuleItems, ...adminNavItems, settingsNavItem]
+    : [...visibleModuleItems, settingsNavItem];
 
   const activeHref =
     [...allItems]
@@ -145,11 +267,13 @@ export function AppShell({ children, user }: AppShellProps) {
 
   const closeMobile = () => setMobileOpen(false);
 
+  const showModulesDropdown = visibleModuleGroups.length > 0;
+
   return (
     <div className="pwa-shell flex min-h-screen flex-col bg-slate-50 dark:bg-gh-canvas">
       <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-gh-border dark:bg-gh-canvas-subtle/90">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:h-16">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:h-16">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               type="button"
               variant="ghost"
@@ -169,19 +293,31 @@ export function AppShell({ children, user }: AppShellProps) {
                 {appNameFa}
               </span>
             </Link>
-            <nav className="hidden items-center gap-1 lg:flex">
-              <NavSection title="ماژول‌ها" items={moduleItems} activeHref={activeHref} />
-              {isAdmin && (
-                <div className="ms-2 border-s border-slate-200 ps-2 dark:border-gh-border">
-                  <NavSection title="مدیریت" items={adminItems} activeHref={activeHref} />
-                </div>
-              )}
-              <div className="ms-2 border-s border-slate-200 ps-2 dark:border-gh-border">
-                <NavLink {...settingsItem} active={settingsItem.href === activeHref} />
-              </div>
-            </nav>
           </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+
+          <nav
+            className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex"
+            aria-label="منوی اصلی"
+          >
+            <NavLink {...homeNavItem} active={homeNavItem.href === activeHref} compact />
+            {showModulesDropdown && (
+              <DesktopNavDropdown
+                label="ماژول‌ها"
+                groups={visibleModuleGroups}
+                activeHref={activeHref}
+              />
+            )}
+            {isAdmin && visibleAdminItems.length > 0 && (
+              <DesktopNavDropdown
+                label="مدیریت"
+                flatItems={visibleAdminItems}
+                activeHref={activeHref}
+              />
+            )}
+            <NavLink {...settingsNavItem} active={settingsNavItem.href === activeHref} compact />
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1 sm:ms-auto sm:gap-2">
             <span className="hidden max-w-[8rem] truncate text-sm text-slate-600 dark:text-gh-fg-muted md:inline lg:max-w-none">
               {user.fullName}
             </span>
@@ -215,13 +351,31 @@ export function AppShell({ children, user }: AppShellProps) {
               onClick={closeMobile}
               aria-label="بستن منو"
             />
-            <nav className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-slate-200 bg-white p-3 shadow-lg dark:border-gh-border dark:bg-gh-canvas-subtle sm:max-h-[calc(100dvh-4rem)] lg:hidden">
+            <nav
+              className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-slate-200 bg-white p-3 shadow-lg dark:border-gh-border dark:bg-gh-canvas-subtle sm:max-h-[calc(100dvh-4rem)] lg:hidden"
+              aria-label="منوی موبایل"
+            >
               <div className="flex flex-col gap-4">
-                <NavSection title="ماژول‌ها" items={moduleItems} activeHref={activeHref} onNavigate={closeMobile} />
+                <NavSection
+                  title="ماژول‌ها"
+                  items={visibleModuleItems}
+                  activeHref={activeHref}
+                  onNavigate={closeMobile}
+                />
                 {isAdmin && (
-                  <NavSection title="مدیریت" items={adminItems} activeHref={activeHref} onNavigate={closeMobile} />
+                  <NavSection
+                    title="مدیریت"
+                    items={adminNavItems}
+                    activeHref={activeHref}
+                    onNavigate={closeMobile}
+                  />
                 )}
-                <NavSection title="سیستم" items={[settingsItem]} activeHref={activeHref} onNavigate={closeMobile} />
+                <NavSection
+                  title="سیستم"
+                  items={[settingsNavItem]}
+                  activeHref={activeHref}
+                  onNavigate={closeMobile}
+                />
                 <div className="border-t border-slate-200 pt-2 text-sm text-slate-600 dark:border-gh-border dark:text-gh-fg-muted">
                   {user.fullName}
                 </div>

@@ -1,9 +1,11 @@
-import { IncomeRecord, IncomeSource, IncomeCategory, Invoice, InvoiceLineItem } from "@prisma/client";
+import { Prisma, IncomeSource, IncomeCategory, Invoice, InvoiceLineItem } from "@prisma/client";
 import { gregorianToJalali, toGregorianString } from "@/lib/dates";
 
-export function mapIncomeRecord(
-  r: IncomeRecord & { source: IncomeSource | null; category: IncomeCategory | null },
-) {
+type IncomeRecordWithRelations = Prisma.IncomeRecordGetPayload<{
+  include: { source: true; category: true };
+}>;
+
+export function mapIncomeRecord(r: IncomeRecordWithRelations) {
   return {
     id: r.id,
     sourceId: r.sourceId,
@@ -11,6 +13,7 @@ export function mapIncomeRecord(
     categoryId: r.categoryId,
     categoryName: r.category?.name ?? null,
     amount: r.amount.toString(),
+    receivedAmount: r.receivedAmount?.toString() ?? null,
     currency: r.currency,
     description: r.description,
     incomeDate: toGregorianString(r.incomeDate),

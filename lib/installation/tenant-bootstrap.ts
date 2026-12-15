@@ -138,6 +138,9 @@ export async function bootstrapTenantDatabase(
       },
     });
 
+    const { ensureDefaultModuleAccessForUser } = await import("@/lib/modules/access");
+    await ensureDefaultModuleAccessForUser(user.id);
+
     return user.id;
   } finally {
     await prisma.$disconnect();
@@ -164,6 +167,9 @@ export async function bootstrapCurrentTenant(input: TenantBootstrapInput): Promi
       isActive: true,
     },
   });
+
+  const { ensureDefaultModuleAccessForUser } = await import("@/lib/modules/access");
+  await ensureDefaultModuleAccessForUser(user.id);
 
   await prisma.appSettings.upsert({
     where: { id: "default" },

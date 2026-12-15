@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireAnyModule, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { mapTask, taskInclude } from "@/lib/task-mapper";
 
@@ -7,7 +8,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const { id } = await params;
     const body = await req.json();
 

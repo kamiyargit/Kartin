@@ -53,6 +53,46 @@ type DualDatePickerProps = {
 
 const pickerClassName = "rmdp-wrapper green w-full";
 
+type JalaliDatePickerProps = {
+  value: Date | null;
+  onChange: (date: Date) => void;
+  className?: string;
+  minDate?: Date;
+};
+
+export function JalaliDatePicker({
+  value,
+  onChange,
+  className,
+  minDate,
+}: JalaliDatePickerProps) {
+  const { minJalaliYear } = useAppSettings();
+  const effectiveMin = minDate ?? minGregorianDateFromJalaliYear(minJalaliYear);
+
+  const handlePickerChange = (d: { toDate: () => Date } | null) => {
+    if (!d) return;
+    const date = d.toDate();
+    if (Number.isNaN(date.getTime())) return;
+    onChange(date);
+  };
+
+  return (
+    <div className={cn("dual-date-picker w-full", className)}>
+      <DatePicker
+        calendar={persian}
+        locale={persian_fa}
+        value={value ?? undefined}
+        onChange={handlePickerChange}
+        minDate={effectiveMin}
+        className={cn(pickerClassName, "rmdp-rtl")}
+        containerClassName="w-full"
+        calendarPosition="bottom-start"
+        render={<DatePickerInput placeholder="۱۴۰۳/۰۱/۰۱" />}
+      />
+    </div>
+  );
+}
+
 export function DualDatePicker({ value, onChange, className }: DualDatePickerProps) {
   const { minJalaliYear } = useAppSettings();
   const minDate = minGregorianDateFromJalaliYear(minJalaliYear);

@@ -4,9 +4,11 @@ import { PwaRegister } from "@/components/pwa-register";
 import { SessionProvider } from "@/components/session-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemedToaster } from "@/components/themed-toaster";
+import { AppBrandTheme } from "@/components/app-brand-theme";
 import { AppSettingsProvider } from "@/components/app-settings-provider";
 import { isControlPlaneAsync } from "@/lib/deployment";
 import { getAppSettings } from "@/lib/app-settings";
+import { primaryCssBlock, primaryPaletteFromThemeColor } from "@/lib/brand-theme";
 import "./globals.css";
 
 const vazirmatn = Vazirmatn({
@@ -44,26 +46,48 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 1,
-  minimumScale: 1,
-  userScalable: false,
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#534AB7" },
-    { media: "(prefers-color-scheme: dark)", color: "#1e1b4b" },
-  ],
-};
+export async function generateViewport(): Promise<Viewport> {
+  if (await isControlPlaneAsync()) {
+    return {
+      width: "device-width",
+      initialScale: 1,
+      maximumScale: 1,
+      minimumScale: 1,
+      userScalable: false,
+      viewportFit: "cover",
+      themeColor: "#534AB7",
+    };
+  }
+
+  const settings = await getAppSettings();
+  const palette = primaryPaletteFromThemeColor(settings.themeColor);
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 1,
+    minimumScale: 1,
+    userScalable: false,
+    viewportFit: "cover",
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: palette[600] },
+      { media: "(prefers-color-scheme: dark)", color: palette[900] },
+    ],
+  };
+}
 
 const themeInitScript = `(function(){try{var k='kartin-theme',l='cuty-theme',t=localStorage.getItem(k)||localStorage.getItem(l);var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const brandCss =
+    (await isControlPlaneAsync())
+      ? null
+      : primaryCssBlock((await getAppSettings()).themeColor);
+
   return (
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {brandCss ? <style id="app-brand-theme">{brandCss}</style> : null}
       </head>
       <body
         className={`${vazirmatn.className} min-h-full overflow-x-hidden bg-slate-50 text-slate-900 antialiased dark:bg-gh-canvas dark:text-gh-fg`}
@@ -71,6 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <SessionProvider>
             <AppSettingsProvider>
+              <AppBrandTheme />
               <div className="pwa-root">{children}</div>
               <ThemedToaster />
               <PwaRegister />

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { validateDateAgainstAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
 import { expenseInclude, mapExpense } from "@/lib/expense-mapper";
@@ -9,7 +10,7 @@ import { buildPaginatedResult, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q") ?? "";
     const typeId = searchParams.get("typeId");
@@ -53,7 +54,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const body = await req.json();
 
     if (!body.attachmentIds?.length) {

@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { expenseInclude, mapExpense } from "@/lib/expense-mapper";
 import { addSharePayment, loadExpenseShareContext } from "@/lib/expense-financier-shares";
@@ -9,7 +10,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string; shareId: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const { id, shareId } = await params;
     const body = await req.json();
 

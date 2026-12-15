@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { validateDateAgainstAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
 import { mapIncomeRecord } from "@/lib/income-mapper";
@@ -9,7 +10,7 @@ const include = { source: true, category: true } as const;
 
 export async function GET(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q") ?? "";
     const { page, pageSize, skip, take } = parsePaginationParams(searchParams);
@@ -41,7 +42,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const body = await req.json();
     const incomeDate = new Date(body.incomeDate);
     const dateValidation = await validateDateAgainstAppSettings(incomeDate);
@@ -58,6 +59,10 @@ export async function POST(req: Request) {
         description: body.description?.trim() || null,
         incomeDate,
         paymentStatus: body.paymentStatus ?? "PENDING",
+        receivedAmount:
+          body.receivedAmount != null && body.receivedAmount !== ""
+            ? body.receivedAmount
+            : null,
       },
       include,
     });

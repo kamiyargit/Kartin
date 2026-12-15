@@ -1,5 +1,5 @@
 import { execSync } from "child_process";
-import { getBaseDomain, tenantUrl } from "@/lib/deployment";
+import { getBaseDomain, isUnifiedDev, tenantUrl } from "@/lib/deployment";
 import type { TenantProvisioner, TenantStackInput, TenantStackResult } from "@/lib/installation/provisioning/types";
 import { validateSlug } from "@/lib/installation/slug";
 
@@ -24,6 +24,15 @@ function buildTenantUrl(slug: string): string {
 }
 
 async function ensureTenantDatabase(slug: string): Promise<string> {
+  if (isUnifiedDev()) {
+    const shared = process.env.TENANT_DATABASE_URL ?? process.env.DATABASE_URL;
+    if (shared) return shared;
+  }
+
+  if (process.env.NODE_ENV !== "production" && process.env.TENANT_DATABASE_URL) {
+    return process.env.TENANT_DATABASE_URL;
+  }
+
   const tenantUrl = buildTenantUrl(slug);
 
   if (process.env.NODE_ENV !== "production") {

@@ -77,6 +77,34 @@ enum InvoiceStatus {
   CANCELLED
 }
 
+enum AppModuleKey {
+  CONTACTS
+  REMINDERS
+  CALENDAR
+  FINANCIAL
+}
+
+enum FinancialGoalType {
+  REVENUE
+  NET_PROFIT
+  SAVINGS
+  OTHER
+}
+
+enum FinancialGoalPeriodPreset {
+  THREE_MONTHS
+  SIX_MONTHS
+  ONE_YEAR
+  TWO_YEARS
+  THREE_YEARS
+  CUSTOM
+}
+
+enum CostFactorKind {
+  FIXED
+  VARIABLE
+}
+
 model User {
   id                String   @id @default(cuid())
   username          String   @unique
@@ -109,15 +137,22 @@ model User {
   createdTasks              Task[] @relation("TaskCreator")
   taskAcknowledgements      TaskAcknowledgement[]
   taskAcknowledgementRequests TaskAcknowledgement[] @relation("AcknowledgementRequester")
+  moduleAccess              UserModuleAccess[]
+  moduleAccessUpdates       UserModuleAccess[]      @relation("ModuleAccessUpdatedBy")
+  moduleAccessChangesAsActor ModuleAccessChange[]   @relation("ModuleChangeActor")
+  moduleAccessChangesAsTarget ModuleAccessChange[]  @relation("ModuleChangeTarget")
+  auditLogsAsActor          AuditLog[]
+  financialGoals            FinancialGoal[]
 }
 
 model CostFactorType {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  color     String   @default("#059669")
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String         @id @default(cuid())
+  name      String         @unique
+  color     String         @default("#059669")
+  kind      CostFactorKind @default(VARIABLE)
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 
   expenses Expense[]
 }
@@ -330,16 +365,17 @@ model IncomeCategory {
 }
 
 model IncomeRecord {
-  id            String              @id @default(cuid())
-  sourceId      String?
-  categoryId    String?
-  attachmentId  String?
-  amount        Decimal             @db.Decimal(15, 0)
-  currency      Currency            @default(TOMAN)
-  description   String?
-  incomeDate    DateTime            @db.Date
-  paymentStatus IncomePaymentStatus @default(PENDING)
-  deletedAt     DateTime?
+  id              String              @id @default(cuid())
+  sourceId        String?
+  categoryId      String?
+  attachmentId    String?
+  amount          Decimal             @db.Decimal(15, 0)
+  receivedAmount  Decimal?            @db.Decimal(15, 0)
+  currency        Currency            @default(TOMAN)
+  description     String?
+  incomeDate      DateTime            @db.Date
+  paymentStatus   IncomePaymentStatus @default(PENDING)
+  deletedAt       DateTime?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
@@ -406,4 +442,70 @@ model OtpChallenge {
   createdAt DateTime   @default(now())
 
   @@index([phone, purpose])
+}
+
+model UserModuleAccess {
+  id              String       @id @default(cuid())
+  userId          String
+  moduleKey       AppModuleKey
+  enabled         Boolean      @default(true)
+  updatedAt       DateTime     @updatedAt
+  updatedByUserId String?
+
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedBy User? @relation("ModuleAccessUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, moduleKey])
+  @@index([userId])
+}
+
+model ModuleAccessChange {
+  id           String       @id @default(cuid())
+  actorUserId  String
+  targetUserId String
+  moduleKey    AppModuleKey
+  enabled      Boolean
+  createdAt    DateTime     @default(now())
+  metadata     Json?
+
+  actor  User @relation("ModuleChangeActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  target User @relation("ModuleChangeTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  targetType  String?
+  targetId    String?
+  outcome     String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorUserId])
+}
+
+model FinancialGoal {
+  id              String                    @id @default(cuid())
+  title           String
+  type            FinancialGoalType
+  targetAmount    Decimal                   @db.Decimal(15, 0)
+  currency        Currency                  @default(TOMAN)
+  periodPreset    FinancialGoalPeriodPreset
+  startDate       DateTime                  @db.Date
+  endDate         DateTime                  @db.Date
+  description     String?
+  createdByUserId String
+  deletedAt       DateTime?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  createdBy User @relation(fields: [createdByUserId], references: [id])
+
+  @@index([deletedAt])
 }

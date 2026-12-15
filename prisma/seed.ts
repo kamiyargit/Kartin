@@ -1,4 +1,5 @@
 import { PrismaClient, Role } from "@prisma/client";
+import { backfillAllUserModuleAccess } from "../lib/modules/access";
 import bcrypt from "bcryptjs";
 import dayjs from "dayjs";
 import jalaliday from "jalaliday";
@@ -88,6 +89,8 @@ async function main() {
       create: { name, color },
     });
   }
+
+  await backfillAllUserModuleAccess();
 
   if (freshSeed) {
     const defaultTypes: { name: string; color: string }[] = [

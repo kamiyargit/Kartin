@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskDTO } from "@/lib/dto";
 import { cn } from "@/lib/utils";
+import { defaultColumnColor, normalizeColumnColors } from "@/lib/task-board-columns";
 
 const DEFAULT_LABELS: Record<string, string> = {
   todo: "انجام نشده",
@@ -18,6 +19,7 @@ const DEFAULT_LABELS: Record<string, string> = {
 export default function TasksBoardPage() {
   const [columns, setColumns] = useState<string[]>([]);
   const [columnLabels, setColumnLabels] = useState<Record<string, string>>(DEFAULT_LABELS);
+  const [columnColors, setColumnColors] = useState<Record<string, string>>({});
   const [tasks, setTasks] = useState<TaskDTO[]>([]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -27,8 +29,10 @@ export default function TasksBoardPage() {
       fetch("/api/task-boards").then((r) => r.json()),
       fetch("/api/tasks?pageSize=100").then((r) => r.json()),
     ]).then(([board, data]) => {
-      setColumns(board.columns ?? ["todo", "in_progress", "review", "done"]);
+      const cols: string[] = board.columns ?? ["todo", "in_progress", "review", "done"];
+      setColumns(cols);
       setColumnLabels({ ...DEFAULT_LABELS, ...(board.columnLabels ?? {}) });
+      setColumnColors(normalizeColumnColors(board.columnColors, cols));
       setTasks(data.items ?? []);
     });
   }, []);
@@ -51,6 +55,9 @@ export default function TasksBoardPage() {
   };
 
   const labelFor = (col: string) => columnLabels[col] ?? DEFAULT_LABELS[col] ?? col.replace(/_/g, " ");
+
+  const colorFor = (col: string, index: number) =>
+    columnColors[col] ?? defaultColumnColor(col, index);
 
   return (
     <div className="space-y-6">
@@ -82,13 +89,16 @@ export default function TasksBoardPage() {
       </div>
 
       <div className="flex gap-4 overflow-x-auto pb-4">
-        {columns.map((col) => (
+        {columns.map((col, index) => {
+          const accent = colorFor(col, index);
+          return (
           <Card
             key={col}
             className={cn(
-              "min-w-[16rem] shrink-0 flex-1 transition",
-              dropTarget === col && "border-primary-400 ring-2 ring-primary-100 dark:border-primary-600 dark:ring-primary-900",
+              "min-w-[16rem] shrink-0 flex-1 border-t-[3px] transition",
+              dropTarget === col && "ring-2 ring-primary-100 dark:ring-primary-900",
             )}
+            style={{ borderTopColor: accent }}
             onDragOver={(e) => {
               e.preventDefault();
               setDropTarget(col);
@@ -103,7 +113,13 @@ export default function TasksBoardPage() {
             }}
           >
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">{labelFor(col)}</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+                  style={{ backgroundColor: accent }}
+                />
+                {labelFor(col)}
+              </CardTitle>
             </CardHeader>
             <CardContent className="min-h-[12rem] space-y-2">
               {tasks
@@ -136,7 +152,8 @@ export default function TasksBoardPage() {
                 ))}
             </CardContent>
           </Card>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

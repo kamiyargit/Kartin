@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import dayjs from "dayjs";
 import jalaliday from "jalaliday";
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { getAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
 import {
@@ -63,7 +64,7 @@ function parseYearScope(searchParams: URLSearchParams, minJalaliYear: number): J
 
 export async function GET(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId");
     const settings = await getAppSettings();

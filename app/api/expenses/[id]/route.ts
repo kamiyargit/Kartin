@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { isAdminRole } from "@/lib/roles";
 import { validateDateAgainstAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { id } = await params;
 
     const expense = await prisma.expense.findFirst({
@@ -30,7 +31,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const { id } = await params;
     const body = await req.json();
 
@@ -108,7 +109,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const { id } = await params;
 
     const existing = await prisma.expense.findFirst({

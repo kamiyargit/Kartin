@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { UserDTO } from "@/lib/dto";
 import { buildPaginatedResult, parsePaginationParams } from "@/lib/pagination";
+import { ensureDefaultModuleAccessForUser } from "@/lib/modules/access";
 
 function normalizeSharePercent(value: unknown): number {
   const num = Number(value ?? 0);
@@ -91,7 +92,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    await requireAdmin();
+    const session = await requireAdmin();
     const body = await req.json();
     const bcrypt = await import("bcryptjs");
 
@@ -112,6 +113,8 @@ export async function POST(req: Request) {
         sharePercent: body.isFinancier ? sharePercent : 0,
       },
     });
+
+    await ensureDefaultModuleAccessForUser(user.id, session.user.id);
 
     return Response.json(mapUser(user), { status: 201 });
   } catch (error) {

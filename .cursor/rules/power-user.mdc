@@ -1,0 +1,53 @@
+---
+description: Power-user coding rules for efficient and safe agent execution
+alwaysApply: true
+---
+
+# Power User Agent Rules
+
+## Context efficiency
+
+- Do not read the entire repository unless necessary.
+- First identify relevant files, modules, symbols, and dependencies.
+- Avoid repeatedly reading the same large files.
+- Do not inspect generated files, build output, dependencies, caches, logs,
+  uploads, or unrelated assets unless required.
+- Prefer targeted searches over broad repository exploration.
+- Avoid unnecessary retries and repeated analysis.
+
+## Before editing
+
+For non-trivial tasks:
+
+1. Inspect the relevant code.
+2. Understand the existing architecture and conventions.
+3. Identify the minimal set of files that need modification.
+4. Make the smallest safe change.
+
+Do not rewrite working code unnecessarily.
+
+## Implementation
+
+- Prefer small, incremental changes.
+- Preserve existing APIs and behavior unless breaking changes are explicitly requested.
+- Follow the project's existing conventions.
+- Do not introduce new dependencies unless necessary.
+- Do not create duplicate utilities when an existing implementation can be reused.
+
+## Verification
+
+After making changes:
+
+1. Run the most relevant tests.
+2. Run type checking when available.
+3. Run linting when appropriate.
+4. Verify the changed functionality.
+
+Do not claim that a task is complete without verification.
+
+## Communication
+
+- For small changes, proceed directly.
+- For non-trivial changes, briefly state the implementation approach before editing.
+- When blocked, explain the blocker instead of guessing or making unrelated changes.
+- At completion, summarize changed files and verification performed.

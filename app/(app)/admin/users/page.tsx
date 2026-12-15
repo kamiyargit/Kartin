@@ -27,6 +27,7 @@ import { Role } from "@prisma/client";
 import { PaginatedResponse, UserDTO } from "@/lib/dto";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@/lib/deployment-client";
+import { AdminUserModulesDialog } from "@/components/admin-user-modules-dialog";
 
 function roleLabel(user: UserDTO) {
   if (user.role === "SUPER_ADMIN" || user.isSuperAdmin) return "مدیر ارشد";
@@ -357,9 +358,12 @@ export default function AdminUsersPage() {
                     </span>
                   )}
                 </div>
-                <Button variant="ghost" size="sm" className="mt-3 w-full" onClick={() => startEdit(u)}>
-                  ویرایش
-                </Button>
+                <div className="mt-3 flex gap-2">
+                  <Button variant="ghost" size="sm" className="flex-1" onClick={() => startEdit(u)}>
+                    ویرایش
+                  </Button>
+                  <AdminUserModulesDialog user={u} />
+                </div>
               </div>
             ))}
           </div>
@@ -398,9 +402,12 @@ export default function AdminUsersPage() {
                     <td className="py-3">{u.isFinancier ? `${u.sharePercent}%` : "خیر"}</td>
                     <td className="py-3">{u.twoFactorEnabled ? "فعال" : "خیر"}</td>
                     <td className="py-3">
-                      <Button variant="ghost" size="sm" onClick={() => startEdit(u)}>
-                        ویرایش
-                      </Button>
+                      <div className="flex flex-wrap gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => startEdit(u)}>
+                          ویرایش
+                        </Button>
+                        <AdminUserModulesDialog user={u} />
+                      </div>
                     </td>
                   </tr>
                 ))}

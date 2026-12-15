@@ -1,4 +1,5 @@
-import { requireSession, requireAdmin, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, requireAdmin, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { CostFactorTypeDTO } from "@/lib/dto";
 import { pickDefaultColor } from "@/lib/cost-type-colors";
@@ -23,7 +24,7 @@ function mapType(t: {
 
 export async function GET() {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const types = await prisma.costFactorType.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { expenses: true } } },

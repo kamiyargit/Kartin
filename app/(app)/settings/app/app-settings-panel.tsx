@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AppSettingsDTO } from "@/lib/dto";
-import { currentJalaliMonth } from "@/lib/dates";
+import { currentJalaliMonth, jalaliYearOptions } from "@/lib/dates";
+
+const MIN_JALALI_YEAR_SELECT = 1350;
+
+function formatJalaliYear(year: number): string {
+  return year.toLocaleString("fa-IR", { useGrouping: false });
+}
+import { ColorPickerField } from "@/components/color-picker";
+import { ImageAssetField } from "@/components/image-asset-field";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { useSession } from "next-auth/react";
 import { isAdminRole } from "@/lib/deployment-client";
@@ -84,7 +92,15 @@ export default function AppSettingsPanel() {
     }
   };
 
-  const maxYear = currentJalaliMonth().year + 1;
+  const currentJalaliYear = currentJalaliMonth().year;
+  const minJalaliYearOptions = useMemo(() => {
+    const years = jalaliYearOptions(MIN_JALALI_YEAR_SELECT, currentJalaliYear).reverse();
+    const selected = Number(minJalaliYear);
+    if (Number.isInteger(selected) && selected > 0 && !years.includes(selected)) {
+      return [selected, ...years].sort((a, b) => b - a);
+    }
+    return years;
+  }, [currentJalaliYear, minJalaliYear]);
 
   return (
     <div className="space-y-6">
@@ -109,18 +125,35 @@ export default function AppSettingsPanel() {
             <Label htmlFor="tagline">توضیح کوتاه</Label>
             <Input id="tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="logoUrl">آدرس لوگو</Label>
-            <Input id="logoUrl" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} dir="ltr" placeholder="/logo.svg" />
+          <div className="grid gap-4 sm:col-span-2 md:grid-cols-2">
+            <ImageAssetField
+              className="min-w-0"
+              label="لوگو"
+              description="PNG، WebP، JPG یا SVG — نوار کناری و ورود."
+              kind="logo"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+              value={logoUrl}
+              onChange={setLogoUrl}
+              onUploaded={refresh}
+            />
+            <ImageAssetField
+              className="min-w-0"
+              label="آیکون برنامه"
+              description="PNG یا WebP (۵۱۲×۵۱۲) — PWA و مرورگر."
+              kind="icon"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              value={iconUrl}
+              onChange={setIconUrl}
+              onUploaded={refresh}
+            />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="iconUrl">آدرس آیکون</Label>
-            <Input id="iconUrl" value={iconUrl} onChange={(e) => setIconUrl(e.target.value)} dir="ltr" placeholder="/icons/icon-512.png" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="themeColor">رنگ تم</Label>
-            <Input id="themeColor" value={themeColor} onChange={(e) => setThemeColor(e.target.value)} dir="ltr" />
-          </div>
+          <ColorPickerField
+            className="sm:col-span-2"
+            label="رنگ تم"
+            description="رنگ نوار مرورگر، PWA و المان‌های برند در برنامه."
+            value={themeColor}
+            onChange={setThemeColor}
+          />
         </CardContent>
       </Card>
 
@@ -131,18 +164,24 @@ export default function AppSettingsPanel() {
         <CardContent className="space-y-4">
           <div className="max-w-xs space-y-2">
             <Label htmlFor="minJalaliYear">حداقل سال شمسی (شروع از)</Label>
-            <Input
-              id="minJalaliYear"
-              type="number"
-              min={1300}
-              max={maxYear}
+            <Select
               value={minJalaliYear}
-              onChange={(e) => setMinJalaliYear(e.target.value)}
-              dir="ltr"
-              className="tabular-nums"
-            />
+              onValueChange={setMinJalaliYear}
+              disabled={!minJalaliYear}
+            >
+              <SelectTrigger id="minJalaliYear" className="tabular-nums" dir="ltr">
+                <SelectValue placeholder="انتخاب سال" />
+              </SelectTrigger>
+              <SelectContent className="max-h-64">
+                {minJalaliYearOptions.map((year) => (
+                  <SelectItem key={year} value={String(year)} className="tabular-nums" dir="ltr">
+                    {formatJalaliYear(year)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-sm text-slate-500 dark:text-gh-fg-muted">
-              محدوده مجاز: ۱۳۰۰ تا {maxYear}.
+              از {formatJalaliYear(MIN_JALALI_YEAR_SELECT)} تا {formatJalaliYear(currentJalaliYear)}.
             </p>
           </div>
         </CardContent>

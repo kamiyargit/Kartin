@@ -17,7 +17,9 @@
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
-    "postinstall": "prisma generate && prisma generate --schema=prisma/control/schema.prisma && node scripts/apply-radix-compose-refs-patch.mjs"
+    "postinstall": "prisma generate && prisma generate --schema=prisma/control/schema.prisma && node scripts/apply-radix-compose-refs-patch.mjs",
+    "test": "vitest run",
+    "db:backfill-modules": "node scripts/backfill-module-access.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -75,6 +77,7 @@
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

@@ -2,51 +2,42 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import {
-  LayoutDashboard,
-  Receipt,
-  FileText,
-  CheckSquare,
-  TrendingUp,
-  BarChart3,
-  Settings,
-  Users,
-  Tags,
-  PlusCircle,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { LayoutDashboard } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAppSettings } from "@/components/app-settings-provider";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@/lib/deployment-client";
-
-type ModuleItem = {
-  href: string;
-  label: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-  adminOnly?: boolean;
-};
-
-const modules: ModuleItem[] = [
-  { href: "/expenses", label: "هزینه‌ها", description: "ثبت و مدیریت فاکتورها", icon: Receipt },
-  { href: "/meeting-minutes", label: "صورتجلسات", description: "آرشیو جلسات هیئت‌مدیره", icon: FileText },
-  { href: "/tasks", label: "مدیریت وظایف", description: "برد کانبان و صف کار", icon: CheckSquare },
-  { href: "/income", label: "درآمد", description: "منابع درآمد و فاکتورها", icon: TrendingUp },
-  { href: "/analytics", label: "تحلیل مالی", description: "نمودارها و گزارش‌ها", icon: BarChart3 },
-  { href: "/settings", label: "تنظیمات", description: "امنیت و پیکربندی", icon: Settings },
-];
-
-const adminModules: ModuleItem[] = [
-  { href: "/admin/users", label: "کاربران", description: "مدیریت کاربران", icon: Users, adminOnly: true },
-  { href: "/admin/cost-types", label: "انواع هزینه", description: "دسته‌بندی هزینه‌ها", icon: Tags, adminOnly: true },
-  { href: "/meeting-minutes/new", label: "ثبت صورتجلسه", description: "ایجاد صورتجلسه جدید", icon: PlusCircle, adminOnly: true },
-];
+import {
+  adminNavItems,
+  dashboardModuleItems,
+  filterNavByModules,
+  settingsNavItem,
+} from "@/lib/nav-config";
 
 export default function DashboardPage() {
   const { data: session } = useSession();
   const { appNameFa, tagline, loading } = useAppSettings();
+  const [moduleEnabled, setModuleEnabled] = useState<Record<string, boolean> | null>(null);
   const isAdmin = isAdminRole(session?.user?.role ?? "");
-  const items = isAdmin ? [...modules, ...adminModules] : modules;
+
+  useEffect(() => {
+    fetch("/api/me/modules")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.modules) return;
+        const map: Record<string, boolean> = {};
+        for (const m of data.modules as { key: string; enabled: boolean }[]) {
+          map[m.key] = m.enabled;
+        }
+        setModuleEnabled(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const moduleTiles = filterNavByModules(dashboardModuleItems, moduleEnabled);
+  const adminTiles = isAdmin ? adminNavItems : [];
+  const items = [...moduleTiles, ...adminTiles, settingsNavItem];
 
   return (
     <div className="space-y-8">
@@ -77,9 +68,11 @@ export default function DashboardPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="font-semibold">{item.label}</p>
-                  <p className="mt-0.5 text-sm text-slate-500 dark:text-gh-fg-muted">
-                    {item.description}
-                  </p>
+                  {item.description ? (
+                    <p className="mt-0.5 text-sm text-slate-500 dark:text-gh-fg-muted">
+                      {item.description}
+                    </p>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>

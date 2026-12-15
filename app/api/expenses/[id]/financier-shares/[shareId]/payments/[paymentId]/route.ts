@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { expenseInclude, mapExpense } from "@/lib/expense-mapper";
 import {
@@ -13,7 +14,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; shareId: string; paymentId: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const { id, shareId, paymentId } = await params;
     const body = await req.json();
 
@@ -56,7 +57,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; shareId: string; paymentId: string }> },
 ) {
   try {
-    const session = await requireSession();
+    const session = await requireModule(AppModuleKey.FINANCIAL);
     const { id, shareId, paymentId } = await params;
 
     const share = await loadExpenseShareContext(id, shareId);

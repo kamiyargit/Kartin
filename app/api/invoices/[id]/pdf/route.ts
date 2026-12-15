@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { getAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
 import { mapInvoice } from "@/lib/income-mapper";
@@ -9,7 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { id } = await params;
     const invoice = await prisma.invoice.findFirst({
       where: { id, deletedAt: null },

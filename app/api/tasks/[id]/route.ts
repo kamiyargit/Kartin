@@ -1,4 +1,5 @@
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireAnyModule, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { mapTask, taskInclude } from "@/lib/task-mapper";
 
@@ -7,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireSession();
+    await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const { id } = await params;
     const task = await prisma.task.findFirst({
       where: { id, deletedAt: null },
@@ -25,7 +26,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireSession();
+    await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const { id } = await params;
     const body = await req.json();
 
@@ -73,7 +74,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireSession();
+    await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const { id } = await params;
     const existing = await prisma.task.findFirst({ where: { id, deletedAt: null } });
     if (!existing) throw new Error("NOT_FOUND");

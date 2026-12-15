@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireModule, jsonError } from "@/lib/auth-helpers";
 import { validateDateAgainstAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/prisma";
 import { mapInvoice, nextInvoiceNumber } from "@/lib/income-mapper";
@@ -9,7 +10,7 @@ const include = { source: true, lineItems: { orderBy: { sortOrder: "asc" as cons
 
 export async function GET(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
     const receivables = searchParams.get("receivables") === "true";
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    await requireSession();
+    await requireModule(AppModuleKey.FINANCIAL);
     const body = await req.json();
     const issueDate = new Date(body.issueDate);
     const dueDate = new Date(body.dueDate);

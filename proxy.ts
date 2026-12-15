@@ -6,6 +6,8 @@ import { resolveInstallationGuard } from "@/lib/installation/installation-guard"
 import { requestUrl } from "@/lib/request-origin";
 import { isAdminRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { moduleForPagePath } from "@/lib/modules/registry";
+import { isModuleEnabledForUser } from "@/lib/modules/access";
 
 export default auth(async (req) => {
   const { pathname } = req.nextUrl;
@@ -54,6 +56,7 @@ export default auth(async (req) => {
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
     pathname.startsWith("/icons/") ||
+    pathname.startsWith("/api/branding/") ||
     pathname === "/api/health";
 
   if (!isLoggedIn && !isPublic && !isStaticPublic) {
@@ -72,8 +75,8 @@ export default auth(async (req) => {
 
   if (isLoggedIn && req.auth?.user?.id) {
     const twoFactorSetupAllowed =
-      pathname === "/settings/security" ||
-      pathname.startsWith("/settings/security") ||
+      pathname === "/settings" ||
+      pathname.startsWith("/settings/") ||
       pathname.startsWith("/api/auth/2fa");
 
     if (!twoFactorSetupAllowed) {
@@ -92,6 +95,20 @@ export default auth(async (req) => {
         }
       } catch {
         /* allow through if settings check fails */
+      }
+    }
+
+    const pageModule = moduleForPagePath(pathname);
+    if (pageModule && !pathname.startsWith("/admin")) {
+      try {
+        const enabled = await isModuleEnabledForUser(req.auth.user.id, pageModule);
+        if (!enabled) {
+          const dash = requestUrl("/dashboard", req);
+          dash.searchParams.set("module", "disabled");
+          return NextResponse.redirect(dash);
+        }
+      } catch {
+        /* allow through if module check fails */
       }
     }
   }

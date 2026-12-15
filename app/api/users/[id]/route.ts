@@ -3,6 +3,7 @@ import { Role } from "@prisma/client";
 import { requireAdmin, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdminUser } from "@/lib/roles";
+import { writeAuditLog } from "@/lib/audit";
 
 function normalizeSharePercent(value: unknown): number {
   const num = Number(value ?? 0);
@@ -22,7 +23,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireAdmin();
+    const session = await requireAdmin();
     const { id } = await params;
     const body = await req.json();
     const sharePercent = normalizeSharePercent(body.sharePercent);
@@ -59,6 +60,16 @@ export async function PATCH(
     }
 
     const user = await prisma.user.update({ where: { id }, data });
+
+    await writeAuditLog({
+      actorUserId: session.user.id,
+      action: "user.updated",
+      targetType: "user",
+      targetId: id,
+      outcome: "success",
+      metadata: { role: user.role, isActive: user.isActive },
+    });
+
     return Response.json({
       id: user.id,
       username: user.username,

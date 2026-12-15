@@ -1,12 +1,13 @@
 import { Prisma } from "@prisma/client";
-import { requireSession, jsonError } from "@/lib/auth-helpers";
+import { AppModuleKey } from "@prisma/client";
+import { requireAnyModule, jsonError } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultBoard, mapTask, taskInclude } from "@/lib/task-mapper";
 import { buildPaginatedResult, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const { searchParams } = new URL(req.url);
     const view = searchParams.get("view") ?? "inbox";
     const status = searchParams.get("status");
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireAnyModule([AppModuleKey.REMINDERS, AppModuleKey.CALENDAR]);
     const body = await req.json();
     if (!body.title?.trim()) {
       return Response.json({ error: "عنوان وظیفه الزامی است." }, { status: 400 });
