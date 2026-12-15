@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "dev:docker": "WATCHPACK_POLLING=true next dev --hostname 0.0.0.0 --webpack",
     "build": "prisma generate && prisma generate --schema=prisma/control/schema.prisma && next build --webpack",
     "start": "next start",
